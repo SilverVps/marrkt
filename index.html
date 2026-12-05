@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ярмарка Касса — Учёт продаж</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tap-card {
+      transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+    .tap-card:active {
+      transform: scale(0.97);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="store" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">Ярмарка Касса</h1>
+          <p id="header-summary" class="text-xs text-slate-500 truncate">Сегодня: 0 ₽ (0 прод.)</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0" aria-label="Разделы">
+        <button id="tab-btn-pos" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors bg-white text-slate-900 shadow-sm">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>Касса</span>
+        </button>
+        <button id="tab-btn-catalog" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="package" class="w-4 h-4"></i>
+          <span>Товары</span>
+        </button>
+        <button id="tab-btn-report" type="button" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Отчёт</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- ==================== TAB 1: POS (КАССА) ==================== -->
+    <section id="view-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Product Grid -->
+      <div class="lg:col-span-7 xl:col-span-8 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Нажмите на товар для добавления</h2>
+          <button id="btn-quick-add-from-pos" type="button" class="text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Добавить товар</span>
+          </button>
+        </div>
+
+        <div id="pos-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <div id="pos-empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+          <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="package-open" class="w-6 h-6"></i>
+          </div>
+          <p class="font-semibold text-slate-700 mb-1">Товаров пока нет</p>
+          <p class="text-sm text-slate-500 mb-4">Добавьте свою продукцию с фото и ценой, чтобы продавать в одно нажатие.</p>
+          <button id="btn-empty-add-product" type="button" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-sm transition-colors">
+            Добавить первый товар
+          </button>
+        </div>
+      </div>
+
+      <!-- Current Order / Checkout Panel -->
+      <aside class="lg:col-span-5 xl:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 lg:sticky lg:top-20 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="shopping-bag" class="w-5 h-5 text-amber-500"></i>
+            <h2 class="font-bold text-slate-900">Текущий чек</h2>
+          </div>
+          <button id="btn-clear-cart" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors disabled:opacity-40" disabled>
+            Очистить
+          </button>
+        </div>
+
+        <!-- Cart Items -->
+        <div id="cart-items-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <div id="cart-empty-msg" class="py-6 text-center text-sm text-slate-400">
+          Выберите товары слева, чтобы сформировать покупку
+        </div>
+
+        <!-- Totals -->
+        <div class="pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between text-sm text-slate-500 mb-1">
+            <span>Позиций в чеке:</span>
+            <span id="cart-count" class="font-semibold text-slate-700">0 шт.</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-base font-bold text-slate-900">Итого:</span>
+            <span id="cart-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0 ₽</span>
+          </div>
+        </div>
+
+        <!-- Payment Method Buttons -->
+        <div class="space-y-2 pt-1">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Способ оплаты</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-pay-cash" type="button" disabled class="flex flex-col items-center justify-center gap-1 py-3.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold shadow-sm transition-all">
+              <i data-lucide="banknote" class="w-6 h-6"></i>
+              <span class="text-sm">Наличные</span>
+            </button>
+            <button id="btn-pay-transfer" type="button" disabled class="flex flex-col items-center justify-center gap-1 py-3.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold shadow-sm transition-all">
+              <i data-lucide="smartphone" class="w-6 h-6"></i>
+              <span class="text-sm">Перевод</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== TAB 2: CATALOG (ТОВАРЫ) ==================== -->
+    <section id="view-catalog" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Мои товары для ярмарки</h2>
+          <p class="text-sm text-slate-500">Загружайте фото с телефона или компьютера — они сжимаются и сохраняются в браузере.</p>
+        </div>
+        <button id="btn-open-add-modal" type="button" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-colors shrink-0">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Добавить товар</span>
+        </button>
+      </div>
+
+      <div id="catalog-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: REPORT (ОТЧЁТ И TELEGRAM) ==================== -->
+    <section id="view-report" class="hidden space-y-5">
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Общая выручка</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <p id="report-total-sum" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0 ₽</p>
+          <p id="report-total-count" class="text-xs text-slate-500 mt-1">0 продаж</p>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Наличные</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="banknote" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <p id="report-cash-sum" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0 ₽</p>
+          <p id="report-cash-count" class="text-xs text-slate-500 mt-1">0 чеков</p>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Перевод</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <p id="report-transfer-sum" class="text-2xl sm:text-3xl font-extrabold text-indigo-700">0 ₽</p>
+          <p id="report-transfer-count" class="text-xs text-slate-500 mt-1">0 чеков</p>
+        </div>
+      </div>
+
+      <!-- Export & Telegram Actions -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Сохранить или отправить отчёт</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Выгрузите файл на устройство или отправьте сводку себе в Telegram</p>
+          </div>
+          <button id="btn-reset-day" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-xl flex items-center gap-1.5 self-start sm:self-auto transition-colors">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Закрыть смену (очистить)</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button id="btn-export-csv" type="button" class="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Скачать CSV (Excel)</span>
+          </button>
+          <button id="btn-export-txt" type="button" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>Скачать .TXT</span>
+          </button>
+          <button id="btn-copy-report" type="button" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Скопировать текст</span>
+          </button>
+          <button id="btn-share-telegram" type="button" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Отправить в Telegram</span>
+          </button>
+        </div>
+
+        <!-- Optional Telegram Bot Auto-send Settings -->
+        <div class="border-t border-slate-100 pt-3">
+          <button id="btn-toggle-tg-settings" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-800 flex items-center gap-1.5">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+            <span>Настроить авто-отправку через Telegram-бота (по желанию)</span>
+          </button>
+
+          <div id="tg-settings-panel" class="hidden mt-3 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Если вы хотите отправлять отчёт прямо в свой чат одним нажатием без перехода в приложение Telegram, укажите токен бота (от <strong>@BotFather</strong>) и ваш <strong>Chat ID</strong> (можно узнать у <strong>@userinfobot</strong>).
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="tg-bot-token" class="block text-xs font-semibold text-slate-700 mb-1">Токен бота</label>
+                <input id="tg-bot-token" type="password" placeholder="123456789:ABCdef..." class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <label for="tg-chat-id" class="block text-xs font-semibold text-slate-700 mb-1">Chat ID</label>
+                <input id="tg-chat-id" type="text" placeholder="Например: 123456789" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-save-tg-settings" type="button" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition-colors">
+                Сохранить настройки
+              </button>
+              <button id="btn-send-tg-bot" type="button" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors">
+                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                <span>Отправить ботом сейчас</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-slate-500">Резервная копия товаров и чеков:</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-export-backup" type="button" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Сохранить базу (.json)</span>
+            </button>
+            <label class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Восстановить</span>
+              <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Breakdown by Product & History -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Product Breakdown -->
+        <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm uppercase tracking-wider">Продано по товарам</h3>
+          <div id="report-product-breakdown" class="space-y-2">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Sales Log -->
+        <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm uppercase tracking-wider">История чеков</h3>
+          <div id="report-sales-log" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: ADD / EDIT PRODUCT ==================== -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="product-modal-title" class="text-lg font-bold text-slate-900">Новый товар</h3>
+        <button id="btn-close-product-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="product-form" class="space-y-4">
+        <input id="product-id-input" type="hidden" />
+
+        <!-- Image Upload -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Картинка или фото товара</label>
+          <div class="flex items-center gap-4">
+            <div id="product-preview-box" class="w-20 h-20 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0 text-3xl">
+              🛍️
+            </div>
+            <div class="flex-1 space-y-2">
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer transition-colors">
+                <i data-lucide="image-plus" class="w-4 h-4"></i>
+                <span>Выбрать фото</span>
+                <input id="product-image-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <div class="flex items-center gap-2">
+                <button id="btn-remove-image" type="button" class="hidden text-xs text-rose-600 hover:underline">Убрать фото</button>
+              </div>
+              <p class="text-[11px] text-slate-400">Можно без фото — тогда будет иконка</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="product-name-input" class="block text-xs font-semibold text-slate-700 mb-1">Название товара *</label>
+          <input id="product-name-input" type="text" required maxlength="60" placeholder="Например: Свеча лавандовая" class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="product-price-input" class="block text-xs font-semibold text-slate-700 mb-1">Цена (₽) *</label>
+            <input id="product-price-input" type="number" required min="1" step="1" placeholder="450" class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label for="product-emoji-input" class="block text-xs font-semibold text-slate-700 mb-1">Иконка (если нет фото)</label>
+            <select id="product-emoji-input" class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="🛍️">🛍️ Товар</option>
+              <option value="🕯️">🕯️ Свеча</option>
+              <option value="🍯">🍯 Мёд / Еда</option>
+              <option value="☕">☕ Напиток</option>
+              <option value="🧶">🧶 Вязание</option>
+              <option value="💍">💍 Украшение</option>
+              <option value="🧼">🧼 Мыло</option>
+              <option value="🎨">🎨 Картина / Декор</option>
+              <option value="🍪">🍪 Выпечка</option>
+              <option value="🎁">🎁 Набор</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-product-modal" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+            Отмена
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors">
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMATION ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Подтверждение</h3>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg flex items-center gap-2">
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEYS = {
+        PRODUCTS: 'fair_pos_products_v1',
+        SALES: 'fair_pos_sales_v1',
+        TG: 'fair_pos_tg_v1'
+      };
+
+      const DEFAULT_PRODUCTS = [
+        { id: 'p1', name: 'Свеча соевая «Ваниль»', price: 450, emoji: '🕯️', image: '' },
+        { id: 'p2', name: 'Мёд цветочный 250г', price: 550, emoji: '🍯', image: '' },
+        { id: 'p3', name: 'Мыло ручной работы', price: 300, emoji: '🧼', image: '' },
+        { id: 'p4', name: 'Браслет из бусин', price: 650, emoji: '💍', image: '' },
+        { id: 'p5', name: 'Имбирный пряник', price: 200, emoji: '🍪', image: '' },
+        { id: 'p6', name: 'Подарочный набор', price: 1200, emoji: '🎁', image: '' }
+      ];
+
+      let state = {
+        activeTab: 'pos',
+        products: [],
+        cart: {},
+        sales: [],
+        tg: { token: '', chatId: '' },
+        editingImageBase64: '',
+        confirmCallback: null
+      };
+
+      const DB_NAME = 'fair_pos_db_v1';
+      const DB_STORE = 'kv';
+
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('No IDB'));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(DB_STORE)) {
+              req.result.createObjectStore(DB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function idbGet(key) {
+        try {
+          const db = await openDb();
+          return await new Promise((resolve) => {
+            const tx = db.transaction(DB_STORE, 'readonly');
+            const req = tx.objectStore(DB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function idbSet(key, value) {
+        try {
+          const db = await openDb();
+          await new Promise((resolve) => {
+            const tx = db.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).put(value, key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          });
+        } catch (e) {}
+      }
+
+      function loadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          showToast('Память браузера заполнена — уменьшите размер фото', 'error');
+        }
+        idbSet(key, value);
+      }
+
+      function formatRub(amount) {
+        return Number(amount || 0).toLocaleString('ru-RU') + ' ₽';
+      }
+
+      function formatTime(isoStr) {
+        const d = new Date(isoStr);
+        return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function formatDate(d) {
+        return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      }
+
+      let toastTimer = null;
+      function showToast(text, type) {
+        const toast = document.getElementById('toast');
+        const inner = document.getElementById('toast-inner');
+        const label = document.getElementById('toast-text');
+        label.textContent = text;
+        inner.className = 'px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg flex items-center gap-2 ' +
+          (type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900');
+        toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        state.confirmCallback = onConfirm;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        state.confirmCallback = null;
+        document.getElementById('confirm-modal').classList.add('hidden');
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        const views = ['pos', 'catalog', 'report'];
+        views.forEach((v) => {
+          const el = document.getElementById('view-' + v);
+          const btn = document.getElementById('tab-btn-' + v);
+          if (v === tab) {
+            el.classList.remove('hidden');
+            btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors bg-white text-slate-900 shadow-sm';
+          } else {
+            el.classList.add('hidden');
+            btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors text-slate-600 hover:text-slate-900';
+          }
+        });
+        renderAll();
+      }
+
+      function compressImage(file, maxSize, callback) {
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            const canvas = document.createElement('canvas');
+            let w = img.width;
+            let h = img.height;
+            if (w > h) {
+              if (w > maxSize) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              }
+            } else {
+              if (h > maxSize) {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            callback(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function addToCart(productId) {
+        state.cart[productId] = (state.cart[productId] || 0) + 1;
+        renderPosProducts();
+        renderCart();
+      }
+
+      function changeCartQty(productId, delta) {
+        const next = (state.cart[productId] || 0) + delta;
+        if (next <= 0) {
+          delete state.cart[productId];
+        } else {
+          state.cart[productId] = next;
+        }
+        renderPosProducts();
+        renderCart();
+      }
+
+      function clearCart() {
+        state.cart = {};
+        renderPosProducts();
+        renderCart();
+      }
+
+      function checkout(method) {
+        const entries = Object.entries(state.cart);
+        if (entries.length === 0) return;
+
+        const items = [];
+        let total = 0;
+        entries.forEach(([pid, qty]) => {
+          const p = state.products.find((item) => item.id === pid);
+          if (p) {
+            items.push({ id: p.id, name: p.name, price: p.price, qty: qty });
+            total += p.price * qty;
+          }
+        });
+
+        if (items.length === 0) return;
+
+        const sale = {
+          id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          timestamp: new Date().toISOString(),
+          items: items,
+          total: total,
+          method: method
+        };
+
+        state.sales.unshift(sale);
+        saveStorage(STORAGE_KEYS.SALES, state.sales);
+        state.cart = {};
+
+        const methodLabel = method === 'cash' ? 'Наличные' : 'Перевод';
+        showToast('Продажа записана: ' + formatRub(total) + ' • ' + methodLabel, 'success');
+        renderAll();
+      }
+
+      function renderHeader() {
+        const totalSum = state.sales.reduce((acc, s) => acc + s.total, 0);
+        const count = state.sales.length;
+        document.getElementById('header-summary').textContent =
+          'Сегодня: ' + formatRub(totalSum) + ' (' + count + ' прод.)';
+      }
+
+      function renderPosProducts() {
+        const grid = document.getElementById('pos-products-grid');
+        const empty = document.getElementById('pos-empty-state');
+        grid.innerHTML = '';
+
+        if (state.products.length === 0) {
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        state.products.forEach((p) => {
+          const qtyInCart = state.cart[p.id] || 0;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'tap-card relative bg-white rounded-2xl border p-2.5 sm:p-3 text-left flex flex-col justify-between shadow-sm hover:shadow-md ' +
+            (qtyInCart > 0 ? 'border-amber-500 ring-2 ring-amber-200' : 'border-slate-200 hover:border-slate-300');
+
+          const mediaHtml = p.image
+            ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" class="w-full h-24 sm:h-28 object-cover rounded-xl bg-slate-100" />`
+            : `<div class="w-full h-24 sm:h-28 rounded-xl bg-amber-50/70 flex items-center justify-center text-4xl sm:text-5xl">${escapeHtml(p.emoji || '🛍️')}</div>`;
+
+          const badgeHtml = qtyInCart > 0
+            ? `<span class="absolute top-2 right-2 min-w-6 h-6 px-1.5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shadow">${qtyInCart}</span>`
+            : '';
+
+          card.innerHTML = `
+            ${badgeHtml}
+            <div class="w-full mb-2">${mediaHtml}</div>
+            <div class="w-full">
+              <p class="text-xs sm:text-sm font-semibold text-slate-800 line-clamp-2 leading-snug mb-1">${escapeHtml(p.name)}</p>
+              <p class="text-sm sm:text-base font-extrabold text-slate-900">${formatRub(p.price)}</p>
+            </div>
+          `;
+          card.addEventListener('click', () => addToCart(p.id));
+          grid.appendChild(card);
+        });
+      }
+
+      function renderCart() {
+        const list = document.getElementById('cart-items-list');
+        const emptyMsg = document.getElementById('cart-empty-msg');
+        const clearBtn = document.getElementById('btn-clear-cart');
+        const cashBtn = document.getElementById('btn-pay-cash');
+        const transferBtn = document.getElementById('btn-pay-transfer');
+
+        list.innerHTML = '';
+        const entries = Object.entries(state.cart);
+        let totalSum = 0;
+        let totalQty = 0;
+
+        if (entries.length === 0) {
+          emptyMsg.classList.remove('hidden');
+          clearBtn.disabled = true;
+          cashBtn.disabled = true;
+          transferBtn.disabled = true;
+        } else {
+          emptyMsg.classList.add('hidden');
+          clearBtn.disabled = false;
+          cashBtn.disabled = false;
+          transferBtn.disabled = false;
+
+          entries.forEach(([pid, qty]) => {
+            const p = state.products.find((item) => item.id === pid);
+            if (!p) return;
+            const sub = p.price * qty;
+            totalSum += sub;
+            totalQty += qty;
+
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100';
+            row.innerHTML = `
+              <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHtml(p.name)}</p>
+                <p class="text-xs text-slate-500">${formatRub(p.price)} × ${qty} = <strong class="text-slate-700">${formatRub(sub)}</strong></p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="dec" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center">−</button>
+                <span class="w-6 text-center text-xs font-bold text-slate-800">${qty}</span>
+                <button type="button" data-action="inc" class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center">+</button>
+              </div>
+            `;
+            row.querySelector('[data-action="dec"]').addEventListener('click', () => changeCartQty(pid, -1));
+            row.querySelector('[data-action="inc"]').addEventListener('click', () => changeCartQty(pid, 1));
+            list.appendChild(row);
+          });
+        }
+
+        document.getElementById('cart-count').textContent = totalQty + ' шт.';
+        document.getElementById('cart-total').textContent = formatRub(totalSum);
+      }
+
+      function renderCatalog() {
+        const list = document.getElementById('catalog-list');
+        list.innerHTML = '';
+
+        if (state.products.length === 0) {
+          list.innerHTML = `
+            <div class="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center text-slate-500 text-sm">
+              Список товаров пуст. Нажмите «Добавить товар», чтобы загрузить фото и задать цену.
+            </div>
+          `;
+          return;
+        }
+
+        state.products.forEach((p) => {
+          const item = document.createElement('div');
+          item.className = 'bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center gap-3.5 shadow-sm';
+          const thumb = p.image
+            ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" />`
+            : `<div class="w-16 h-16 rounded-xl bg-amber-50 flex items-center justify-center text-3xl shrink-0">${escapeHtml(p.emoji || '🛍️')}</div>`;
+
+          item.innerHTML = `
+            ${thumb}
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-slate-900 text-sm truncate">${escapeHtml(p.name)}</p>
+              <p class="text-sm font-extrabold text-amber-600 mt-0.5">${formatRub(p.price)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="edit" title="Редактировать" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-action="delete" title="Удалить" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+          item.querySelector('[data-action="edit"]').addEventListener('click', () => openProductModal(p));
+          item.querySelector('[data-action="delete"]').addEventListener('click', () => {
+            openConfirm('Удалить товар?', `Товар «${p.name}» будет удалён из каталога.`, () => {
+              state.products = state.products.filter((x) => x.id !== p.id);
+              delete state.cart[p.id];
+              saveStorage(STORAGE_KEYS.PRODUCTS, state.products);
+              showToast('Товар удалён');
+              renderAll();
+            });
+          });
+          list.appendChild(item);
+        });
+      }
+
+      function renderReport() {
+        let totalSum = 0;
+        let cashSum = 0;
+        let cashCount = 0;
+        let transferSum = 0;
+        let transferCount = 0;
+        const productStats = {};
+
+        state.sales.forEach((s) => {
+          totalSum += s.total;
+          if (s.method === 'cash') {
+            cashSum += s.total;
+            cashCount++;
+          } else {
+            transferSum += s.total;
+            transferCount++;
+          }
+          s.items.forEach((it) => {
+            if (!productStats[it.name]) {
+              productStats[it.name] = { qty: 0, sum: 0 };
+            }
+            productStats[it.name].qty += it.qty;
+            productStats[it.name].sum += it.price * it.qty;
+          });
+        });
+
+        document.getElementById('report-total-sum').textContent = formatRub(totalSum);
+        document.getElementById('report-total-count').textContent = state.sales.length + ' продаж';
+        document.getElementById('report-cash-sum').textContent = formatRub(cashSum);
+        document.getElementById('report-cash-count').textContent = cashCount + ' чеков';
+        document.getElementById('report-transfer-sum').textContent = formatRub(transferSum);
+        document.getElementById('report-transfer-count').textContent = transferCount + ' чеков';
+
+        const breakdownEl = document.getElementById('report-product-breakdown');
+        breakdownEl.innerHTML = '';
+        const sortedProducts = Object.entries(productStats).sort((a, b) => b[1].sum - a[1].sum);
+
+        if (sortedProducts.length === 0) {
+          breakdownEl.innerHTML = '<p class="text-sm text-slate-400 py-4 text-center">Пока нет продаж</p>';
+        } else {
+          sortedProducts.forEach(([name, stat]) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between text-sm py-2 border-b border-slate-100 last:border-0';
+            row.innerHTML = `
+              <div class="min-w-0 pr-2">
+                <p class="font-medium text-slate-800 truncate">${escapeHtml(name)}</p>
+                <p class="text-xs text-slate-400">${stat.qty} шт.</p>
+              </div>
+              <span class="font-bold text-slate-900 shrink-0">${formatRub(stat.sum)}</span>
+            `;
+            breakdownEl.appendChild(row);
+          });
+        }
+
+        const logEl = document.getElementById('report-sales-log');
+        logEl.innerHTML = '';
+
+        if (state.sales.length === 0) {
+          logEl.innerHTML = '<p class="text-sm text-slate-400 py-4 text-center">История чеков пуста</p>';
+        } else {
+          state.sales.forEach((s) => {
+            const badge = s.method === 'cash'
+              ? '<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold">Наличные</span>'
+              : '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold">Перевод</span>';
+
+            const itemsDesc = s.items.map((it) => `${it.name} ×${it.qty}`).join(', ');
+            const row = document.createElement('div');
+            row.className = 'flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100';
+            row.innerHTML = `
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-xs font-semibold text-slate-500">${formatTime(s.timestamp)}</span>
+                  ${badge}
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(itemsDesc)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-slate-900 text-sm sm:text-base">${formatRub(s.total)}</span>
+                <button type="button" title="Удалить чек" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `;
+            row.querySelector('button').addEventListener('click', () => {
+              openConfirm('Удалить чек?', `Чек на сумму ${formatRub(s.total)} будет удалён из отчёта.`, () => {
+                state.sales = state.sales.filter((x) => x.id !== s.id);
+                saveStorage(STORAGE_KEYS.SALES, state.sales);
+                showToast('Чек удалён');
+                renderAll();
+              });
+            });
+            logEl.appendChild(row);
+          });
+        }
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderPosProducts();
+        renderCart();
+        renderCatalog();
+        renderReport();
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }
+
+      function openProductModal(product) {
+        const modal = document.getElementById('product-modal');
+        const title = document.getElementById('product-modal-title');
+        const idInput = document.getElementById('product-id-input');
+        const nameInput = document.getElementById('product-name-input');
+        const priceInput = document.getElementById('product-price-input');
+        const emojiInput = document.getElementById('product-emoji-input');
+
+        if (product) {
+          title.textContent = 'Редактировать товар';
+          idInput.value = product.id;
+          nameInput.value = product.name;
+          priceInput.value = product.price;
+          emojiInput.value = product.emoji || '🛍️';
+          state.editingImageBase64 = product.image || '';
+        } else {
+          title.textContent = 'Новый товар';
+          idInput.value = '';
+          nameInput.value = '';
+          priceInput.value = '';
+          emojiInput.value = '🛍️';
+          state.editingImageBase64 = '';
+        }
+
+        updateModalPreview();
+        modal.classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeProductModal() {
+        document.getElementById('product-modal').classList.add('hidden');
+        document.getElementById('product-image-input').value = '';
+      }
+
+      function updateModalPreview() {
+        const box = document.getElementById('product-preview-box');
+        const removeBtn = document.getElementById('btn-remove-image');
+        const emoji = document.getElementById('product-emoji-input').value;
+
+        if (state.editingImageBase64) {
+          box.innerHTML = `<img src="${state.editingImageBase64}" alt="Превью" class="w-full h-full object-cover" />`;
+          removeBtn.classList.remove('hidden');
+        } else {
+          box.textContent = emoji;
+          removeBtn.classList.add('hidden');
+        }
+      }
+
+      function buildTextReport() {
+        const dateStr = formatDate(new Date());
+        let total = 0, cash = 0, cashCnt = 0, transfer = 0, transferCnt = 0;
+        const prodMap = {};
+
+        state.sales.forEach((s) => {
+          total += s.total;
+          if (s.method === 'cash') { cash += s.total; cashCnt++; }
+          else { transfer += s.total; transferCnt++; }
+          s.items.forEach((it) => {
+            if (!prodMap[it.name]) prodMap[it.name] = { qty: 0, sum: 0 };
+            prodMap[it.name].qty += it.qty;
+            prodMap[it.name].sum += it.price * it.qty;
+          });
+        });
+
+        const lines = [
+          `📊 ОТЧЁТ ЯРМАРКИ (${dateStr})`,
+          `────────────────────`,
+          `💰 Всего: ${formatRub(total)} (${state.sales.length} прод.)`,
+          `💵 Наличные: ${formatRub(cash)} (${cashCnt} чек.)`,
+          `📱 Перевод: ${formatRub(transfer)} (${transferCnt} чек.)`,
+          ``,
+          `📦 По товарам:`
+        ];
+
+        const entries = Object.entries(prodMap).sort((a, b) => b[1].sum - a[1].sum);
+        if (entries.length === 0) {
+          lines.push('— Продаж пока нет');
+        } else {
+          entries.forEach(([name, st]) => {
+            lines.push(`• ${name}: ${st.qty} шт. — ${formatRub(st.sum)}`);
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCsv() {
+        if (state.sales.length === 0) {
+          showToast('Нет продаж для выгрузки', 'error');
+          return;
+        }
+        const rows = [['Время', 'Способ оплаты', 'Товары', 'Сумма (₽)']];
+        state.sales.slice().reverse().forEach((s) => {
+          const method = s.method === 'cash' ? 'Наличные' : 'Перевод';
+          const items = s.items.map((it) => `${it.name} x${it.qty}`).join('; ');
+          rows.push([
+            formatTime(s.timestamp),
+            method,
+            `"${items.replace(/"/g, '""')}"`,
+            s.total
+          ]);
+        });
+        const csv = '\uFEFF' + rows.map((r) => r.join(';')).join('\n');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        downloadFile(`yarmarka_otchet_${dateTag}.csv`, csv, 'text/csv;charset=utf-8;');
+        showToast('CSV-отчёт скачан', 'success');
+      }
+
+      function exportTxt() {
+        const text = buildTextReport();
+        const dateTag = new Date().toISOString().slice(0, 10);
+        downloadFile(`yarmarka_otchet_${dateTag}.txt`, text, 'text/plain;charset=utf-8;');
+        showToast('Текстовый отчёт скачан', 'success');
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('Отчёт скопирован', 'success');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Отчёт скопирован', 'success');
+        } catch (e) {
+          showToast('Не удалось скопировать', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function shareTelegramLink() {
+        const text = buildTextReport();
+        const url = 'https://t.me/share/url?url=' + encodeURIComponent(' ') + '&text=' + encodeURIComponent(text);
+        window.open(url, '_blank', 'noopener');
+      }
+
+      async function sendTelegramBot() {
+        const token = document.getElementById('tg-bot-token').value.trim();
+        const chatId = document.getElementById('tg-chat-id').value.trim();
+        if (!token || !chatId) {
+          showToast('Укажите токен бота и Chat ID', 'error');
+          return;
+        }
+        const text = buildTextReport();
+        try {
+          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text: text })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            showToast('Отчёт отправлен в Telegram!', 'success');
+          } else {
+            showToast('Ошибка Telegram: ' + (data.description || 'проверьте токен/ID'), 'error');
+          }
+        } catch (err) {
+          showToast('Не удалось подключиться к Telegram', 'error');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function bindEvents() {
+        document.getElementById('tab-btn-pos').addEventListener('click', () => switchTab('pos'));
+        document.getElementById('tab-btn-catalog').addEventListener('click', () => switchTab('catalog'));
+        document.getElementById('tab-btn-report').addEventListener('click', () => switchTab('report'));
+
+        document.getElementById('btn-clear-cart').addEventListener('click', clearCart);
+        document.getElementById('btn-pay-cash').addEventListener('click', () => checkout('cash'));
+        document.getElementById('btn-pay-transfer').addEventListener('click', () => checkout('transfer'));
+
+        document.getElementById('btn-quick-add-from-pos').addEventListener('click', () => openProductModal(null));
+        document.getElementById('btn-empty-add-product').addEventListener('click', () => openProductModal(null));
+        document.getElementById('btn-open-add-modal').addEventListener('click', () => openProductModal(null));
+
+        document.getElementById('btn-close-product-modal').addEventListener('click', closeProductModal);
+        document.getElementById('btn-cancel-product-modal').addEventListener('click', closeProductModal);
+        document.getElementById('product-emoji-input').addEventListener('change', updateModalPreview);
+
+        document.getElementById('product-image-input').addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          compressImage(file, 360, (dataUrl) => {
+            state.editingImageBase64 = dataUrl;
+            updateModalPreview();
+          });
+        });
+
+        document.getElementById('btn-remove-image').addEventListener('click', () => {
+          state.editingImageBase64 = '';
+          document.getElementById('product-image-input').value = '';
+          updateModalPreview();
+        });
+
+        document.getElementById('product-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const id = document.getElementById('product-id-input').value;
+          const name = document.getElementById('product-name-input').value.trim();
+          const price = parseInt(document.getElementById('product-price-input').value, 10);
+          const emoji = document.getElementById('product-emoji-input').value;
+
+          if (!name || isNaN(price) || price <= 0) {
+            showToast('Введите корректное название и цену', 'error');
+            return;
+          }
+
+          if (id) {
+            const idx = state.products.findIndex((p) => p.id === id);
+            if (idx !== -1) {
+              state.products[idx] = {
+                id,
+                name,
+                price,
+                emoji,
+                image: state.editingImageBase64
+              };
+            }
+            showToast('Товар обновлён', 'success');
+          } else {
+            state.products.push({
+              id: 'p_' + Date.now(),
+              name,
+              price,
+              emoji,
+              image: state.editingImageBase64
+            });
+            showToast('Товар добавлен', 'success');
+          }
+
+          saveStorage(STORAGE_KEYS.PRODUCTS, state.products);
+          closeProductModal();
+          renderAll();
+        });
+
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (state.confirmCallback) state.confirmCallback();
+          closeConfirm();
+        });
+
+        document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+        document.getElementById('btn-export-txt').addEventListener('click', exportTxt);
+        document.getElementById('btn-copy-report').addEventListener('click', () => copyText(buildTextReport()));
+        document.getElementById('btn-share-telegram').addEventListener('click', shareTelegramLink);
+
+        document.getElementById('btn-toggle-tg-settings').addEventListener('click', () => {
+          document.getElementById('tg-settings-panel').classList.toggle('hidden');
+        });
+
+        document.getElementById('btn-save-tg-settings').addEventListener('click', () => {
+          state.tg = {
+            token: document.getElementById('tg-bot-token').value.trim(),
+            chatId: document.getElementById('tg-chat-id').value.trim()
+          };
+          saveStorage(STORAGE_KEYS.TG, state.tg);
+          showToast('Настройки Telegram сохранены', 'success');
+        });
+
+        document.getElementById('btn-send-tg-bot').addEventListener('click', sendTelegramBot);
+
+        document.getElementById('btn-export-backup').addEventListener('click', () => {
+          const payload = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            products: state.products,
+            sales: state.sales,
+            tg: state.tg
+          };
+          const dateTag = new Date().toISOString().slice(0, 10);
+          downloadFile(`yarmarka_baza_${dateTag}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
+          showToast('Резервная копия сохранена', 'success');
+        });
+
+        document.getElementById('input-import-backup').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const data = JSON.parse(ev.target.result);
+              if (Array.isArray(data.products)) {
+                state.products = data.products;
+                saveStorage(STORAGE_KEYS.PRODUCTS, state.products);
+              }
+              if (Array.isArray(data.sales)) {
+                state.sales = data.sales;
+                saveStorage(STORAGE_KEYS.SALES, state.sales);
+              }
+              if (data.tg && typeof data.tg === 'object') {
+                state.tg = data.tg;
+                saveStorage(STORAGE_KEYS.TG, state.tg);
+                document.getElementById('tg-bot-token').value = state.tg.token || '';
+                document.getElementById('tg-chat-id').value = state.tg.chatId || '';
+              }
+              renderAll();
+              showToast('Данные восстановлены!', 'success');
+            } catch (err) {
+              showToast('Неверный формат файла копии', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-reset-day').addEventListener('click', () => {
+          if (state.sales.length === 0) {
+            showToast('Список продаж уже пуст');
+            return;
+          }
+          openConfirm(
+            'Закрыть смену?',
+            'Все сегодняшние продажи будут очищены (каталог товаров останется). Убедитесь, что вы уже скачали или отправили отчёт.',
+            () => {
+              state.sales = [];
+              saveStorage(STORAGE_KEYS.SALES, state.sales);
+              showToast('Смена закрыта, отчёт очищен');
+              renderAll();
+            }
+          );
+        });
+      }
+
+      async function init() {
+        const savedProducts = loadStorage(STORAGE_KEYS.PRODUCTS, null);
+        state.products = Array.isArray(savedProducts) ? savedProducts : DEFAULT_PRODUCTS.slice();
+        state.sales = loadStorage(STORAGE_KEYS.SALES, []);
+        state.tg = loadStorage(STORAGE_KEYS.TG, { token: '', chatId: '' });
+
+        document.getElementById('tg-bot-token').value = state.tg.token || '';
+        document.getElementById('tg-chat-id').value = state.tg.chatId || '';
+
+        bindEvents();
+        renderAll();
+
+        // Hydrate from IndexedDB if localStorage was empty or cleared
+        const [idbProducts, idbSales, idbTg] = await Promise.all([
+          idbGet(STORAGE_KEYS.PRODUCTS),
+          idbGet(STORAGE_KEYS.SALES),
+          idbGet(STORAGE_KEYS.TG)
+        ]);
+        let changed = false;
+        if (!savedProducts && Array.isArray(idbProducts)) {
+          state.products = idbProducts;
+          changed = true;
+        }
+        if (state.sales.length === 0 && Array.isArray(idbSales) && idbSales.length > 0) {
+          state.sales = idbSales;
+          changed = true;
+        }
+        if (!state.tg.token && idbTg && idbTg.token) {
+          state.tg = idbTg;
+          document.getElementById('tg-bot-token').value = state.tg.token || '';
+          document.getElementById('tg-chat-id').value = state.tg.chatId || '';
+          changed = true;
+        }
+        if (changed) renderAll();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
